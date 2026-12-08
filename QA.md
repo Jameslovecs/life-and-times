@@ -26,3 +26,13 @@ History is a curated 12-entry dataset, not complete global coverage. Matching is
 - Browser: tested the import dialog at 390 × 844; form and review remain within the viewport and scroll inside the dialog.
 - Imported records display platform attribution. Editing preserves provenance; backup serialization and revalidation are covered by tests.
 - No live social account credentials or personal social exports used; all fixtures are synthetic. Actual export variants outside the documented schemas, OAuth, screenshot OCR and media import are not supported.
+
+## Hometown memory release · 2026-12-08
+
+- Automated checks: 25 tests pass, including hometown modeling, original import regression coverage, backup compatibility, uncertain years, public-query privacy, partial and complete network failures.
+- Browser: established a fictional Hangzhou dossier for 1998–2008 using two paragraphs, one with a clear year and one undated. Preview retained all five existing timeline memories; the dossier reused two records in the selected period.
+- Browser: filtered 1999, edited a fragment without duplicating it, exported a Markdown notebook, and verified dossier persistence after reload.
+- Real browser Wikipedia lookup returned 12 reading leads. Bookmarked one, reloaded, and confirmed that the bookmark persisted while unbookmarked results did not.
+- First-time profile: on a separate local origin, created a Beijing dossier with birthday and date range but no narrative. Missing-context questions and three sourced historical events rendered successfully.
+- Mobile: checked 390 × 844; document width equaled viewport width with no horizontal overflow. Desktop dossier layout visually inspected.
+- All private-looking content used in QA was fictional. Public lookup uses only place/era terms and does not submit narrative text.

@@ -1,6 +1,6 @@
 # Cisheng · A Life in Time
 
-A Chinese-language personal biography website that connects your memories with world history. Enter your birth date, record life events, and discover the historical context around them. No account or API key required.
+A Chinese-language memory journal that helps you rebuild the hometown you remember. Start with a place, a period of your life, and a few remembered details; bring together old writing, social posts, personal milestones, and public historical context. No account or API key required.
 
 ## Live website
 
@@ -8,6 +8,11 @@ A Chinese-language personal biography website that connects your memories with w
 
 ## Features
 
+- Build a hometown memory dossier from a place, year range, people, everyday sensory details, and freeform recollections.
+- Paste old writing or load a TXT/Markdown file, preview the fragments, and confirm before saving.
+- Reuse existing memories and social imports from the selected period, with prompts for missing context.
+- Explore sourced historical events alongside personal memories; optionally search Wikipedia for further reading and save selected references.
+- Revisit a specific year and export a standalone Markdown hometown notebook.
 - Generate a personal and historical timeline from your birth date, with birthday-aware ages.
 - Add, edit, and delete memories with topics, locations, and notes.
 - Import social posts from supported JSON, CSV, and X archive files, with editable previews and duplicate detection.
@@ -45,7 +50,7 @@ You can also deploy `dist/` to any static HTTPS hosting service. The `.openai/ho
 
 ## Data and privacy
 
-Personal records are stored only in the current site's browser local storage under `cisheng-v1`; they are not submitted to a server. Sharing the public website URL shares the product, not your personal biography. The app includes no analytics scripts, advertisements, or remote fonts. Following a historical source link opens that external website.
+Personal records are stored only in the current site's browser local storage under `cisheng-v1`; private recollections are not submitted to a server. The optional **Find public historical context** action sends only the entered hometown/place and era search terms to Chinese Wikipedia. It does not send names, birth dates, people, or recollection text. The interface explains this before the request. The external service necessarily receives the request and its normal network metadata. Sharing the public website URL shares the product, not your personal biography. The app includes no analytics scripts, advertisements, or remote fonts. Following a historical source link opens that external website.
 
 Clearing browser data, ending a private browsing session, or changing devices can result in lost records. Export backups regularly. Data is not shared between hosting domains; use JSON export and import to move it.
 
@@ -109,3 +114,41 @@ Download the [JSON example](dist/samples/social-events.json) or [CSV template](d
 - **Not yet supported:** OAuth or direct API account connections, scheduled synchronization, automatic ZIP extraction, screenshot OCR, and media attachments. Use platform exports or convert other data to the template format. No paid API is needed.
 
 The implementation lives in `dist/social-import.js` (parsing and review) and `dist/social-import-ui.js` (preview interactions). `tests/social-import.test.js` uses synthetic fixtures to cover platform formats, CSV, time-zone boundaries, duplicates, corrections, backup round-trips, and historical associations. It contains no real social data or credentials.
+
+
+## Memory hometown
+
+Click **Find my hometown** (`找回我的故乡`). First-time visitors enter a birth date to create the existing life timeline, then a remembered place and start/end years. Returning visitors reuse their profile. People, sensory details, and narrative text are optional; the dossier suggests questions based on what is missing.
+
+1. Write or paste a memory, or select a local `.txt` / `.md` file.
+2. Click **Organize my hometown** (`整理我的故乡`) and review the extracted fragments.
+3. Confirm to save the dossier. Existing timeline entries are preserved and included when their years fall within the chosen period.
+4. Add more text or use the existing social import flow. Select a year to revisit dated records; switch back to all years to see undated fragments.
+5. Optionally click **Find public historical context** (`查找公开时代资料`), read the linked sources, and bookmark useful leads.
+
+### What the model knows
+
+The implementation organizes explicit evidence rather than generating a fictional biography. Each nonempty line becomes a fragment. A single explicit four-digit year from 1900 through the current year anchors it; multiple years, ranges, and missing dates remain undated. The original wording is preserved. Exact normalized duplicate paragraphs are skipped. Fragments can be edited or removed, and original timeline records remain editable through the timeline.
+
+The current profile has one hometown view. Its place, year range, people, sensory details, fragments, and bookmarked references live in an optional `hometown` field. Old JSON backups remain valid; new backups retain the hometown field. Updating your birthday also preserves it. The Markdown notebook is a readable export; use the complete JSON backup for restoration.
+
+The dossier separates three evidence types:
+
+- **Personal recollections:** supplied by the user, with unknown years clearly labeled.
+- **Existing timeline records:** selected by period, including imported posts; these may have happened somewhere other than the hometown.
+- **Public context:** curated historical events and separately labeled encyclopedia reading leads. Neither is presented as a personal experience or proof of causation.
+
+### Public research
+
+The browser calls the public Chinese Wikipedia MediaWiki Action API directly with anonymous CORS requests. Three searches use the place's history, its starting decade, and the starting year. Results are deduplicated and shown with source links. Queries do not include private narrative text. Requests time out after ten seconds; partial failures keep successful results, and direct search links remain available when the API is blocked or unavailable.
+
+Search snippets are reading leads, not verified period-specific findings: they can describe other years or places. Users choose which references to save. Unbookmarked results stay in session memory only. Snippets are attributed to Wikipedia with a CC BY-SA notice; source links provide access to the original articles, references, and author histories. No paid search service or API key is used.
+
+### Limits and implementation
+
+- One hometown dossier per profile; no reconstructed 3D scene, generative imagery, or automatic access to all private accounts.
+- Text file limit: 100 KB. Narrative input: 20,000 characters per submission, 3,000 per fragment, up to 200 fragments. Up to 50 bookmarked public references.
+- Existing social imports remain supported. Direct OAuth, screenshot OCR, audio transcription, photo analysis, and cloud sync are not included.
+- Historical event coverage remains the 12-entry curated dataset; public search adds reading leads, not automatically verified events.
+- `dist/hometown-model.js` handles validation, fragment parsing, context selection, public queries, and notebook export. `dist/hometown-ui.js` handles collection, review, editing, and the dossier view.
+- `tests/hometown.test.js` covers uncertainty, deduplication, backup compatibility, contextual reuse, adaptive questions, safe source URLs, export labels, partial network failures, and private-data exclusion from search queries.
