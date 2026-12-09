@@ -36,3 +36,14 @@ History is a curated 12-entry dataset, not complete global coverage. Matching is
 - First-time profile: on a separate local origin, created a Beijing dossier with birthday and date range but no narrative. Missing-context questions and three sourced historical events rendered successfully.
 - Mobile: checked 390 × 844; document width equaled viewport width with no horizontal overflow. Desktop dossier layout visually inspected.
 - All private-looking content used in QA was fictional. Public lookup uses only place/era terms and does not submit narrative text.
+
+## Social account sources — 2026-12-08
+
+- `npm test`: 34 passing tests, including nine new account/API tests with synthetic fixtures.
+- Existing-profile browser flow: added a synthetic Xiaohongshu profile, pasted a dated caption, previewed and saved it; account count/date range, timeline source handle, and history associations updated. Reload preserved the account and memory. Repeating the same post was detected as a duplicate with confirmation disabled.
+- Added a synthetic Weibo mobile profile URL; it normalized to the desktop profile URL without share parameters.
+- First-visit flow on a separate local origin: entered a birth date and Weibo account from the homepage's account entry, successfully creating the personal chronology. Imported a JSON record against the selected account. Removing that account left the memory and its source handle intact.
+- Mobile browser viewport: 390 × 844, document content width 390; inspected the account-bound paste dialog visually. Viewport override reset after verification.
+- Live Bluesky smoke test: anonymously read the public `bsky.app` profile in the local QA browser; the first 100 feed items yielded 51 original posts/replies and 49 skipped reposts/invalid items. All 51 preview records had valid dates, with a cursor for earlier posts. Canceled the preview without importing those public posts into the test biography.
+- Early browser testing revealed a cached old importer mixed with the new entry script. Shared asset release query parameters resolved it; the complete account-to-import flow passed after reload.
+- No passwords, cookies, API keys, real private social exports, or paid services were used. Xiaohongshu and Weibo support local account references and pasted/file imports, not authenticated account synchronization.

@@ -1,20 +1,43 @@
-import {CATEGORIES, MAX_BYTES, parseSocial, reviewRows, createImportedMemories} from './social-import.js';
-import {today} from './engine.js';
+import {CATEGORIES, MAX_BYTES, parseSocial, reviewRows, createImportedMemories, safeUrl} from './social-import.js?v=20261208-accounts';
+import {PLATFORMS, bindAccount} from './social-accounts.js?v=20261208-accounts';
+import {fetchBlueskyPage, API_PREVIEW_LIMIT} from './social-api.js?v=20261208-accounts';
+import {today} from './engine.js?v=20261208-accounts';
 
 export function setupSocialImport({getProfile, isDemo, commit, esc, toast}) {
   const $ = s => document.querySelector(s);
   const dialog = $('#social-dialog');
-  let rows = [], page = 0, revision = 0;
+  let rows = [], page = 0, revision = 0, mode='file', cursor='', actorId='', controller=null, fetched=0, skipped=0;
   const PAGE_SIZE = 20;
   function error(message = '') { $('#social-error').textContent = message; $('#social-error').hidden = !message; }
   function invalidate() {
-    revision++; rows = []; page = 0; error(); $('#social-review').hidden = true;
+    revision++; controller?.abort();controller=null;rows = []; page = 0; cursor='';actorId='';fetched=0;skipped=0;error(); $('#social-review').hidden = true;
+    $('#social-fetch').disabled=false;$('#social-fetch-more').hidden=true;$('#social-fetch-status').textContent='';
     $('#social-preview').disabled = false;
   }
-  $('#social-import').onclick = () => {
+  const account=()=>getProfile()?.accounts?.find(a=>a.id===$('#social-account').value);
+  function updateMode(next=mode) {
+    invalidate();mode=next;
+    const a=account(), config=a && PLATFORMS[a.platform];
+    if(mode==='api'&&!config?.api)mode='file';
+    $('#social-platform').value=a?.platform || 'auto';$('#social-platform').disabled=!!a;
+    $('#social-account-help').textContent=a?`${config.label} @${a.handle} · ${config.help}`:'可选择已添加的账号，让动态保留账号来源。';
+    $('#social-mode-api').hidden=!config?.api;
+    $('#social-file-inputs').hidden=mode!=='file';$('#social-simple-inputs').hidden=mode!=='paste';$('#social-api-panel').hidden=mode!=='api';$('#social-parse-controls').hidden=mode==='api';
+    for(const m of ['file','paste','api']) {$('#social-mode-'+m).setAttribute('aria-pressed',String(mode===m));}
+    $('#social-post-date').min=getProfile().birth;$('#social-post-date').max=today();
+  }
+  function open(accountId='',next='file') {
     if (isDemo()) {toast('请先退出示例，建立自己的生日档案，再导入社交动态。'); return;}
-    invalidate(); $('#social-paste').value = ''; $('#social-file').value = ''; dialog.showModal();
-  };
+    if(!getProfile())return;
+    $('#social-account').innerHTML='<option value="">不关联账号</option>'+(getProfile().accounts||[]).map(a=>`<option value="${esc(a.id)}">${esc(PLATFORMS[a.platform].label)} · @${esc(a.handle)}${a.label?' · '+esc(a.label):''}</option>`).join('');
+    $('#social-account').value=accountId;
+    for(const id of ['social-paste','social-file','social-post-date','social-post-text','social-post-place','social-post-url']) $('#'+id).value='';
+    updateMode(next);dialog.showModal();
+  }
+  $('#social-import').onclick = () => open();
+  $('#social-account').onchange=()=>updateMode();
+  for(const m of ['file','paste','api'])$('#social-mode-'+m).onclick=()=>updateMode(m);
+  for(const id of ['social-post-date','social-post-text','social-post-place','social-post-url'])$('#'+id).oninput=invalidate;
   dialog.addEventListener('close', invalidate);
   $('#social-file').onchange = () => {$('#social-paste').value = ''; invalidate();};
   $('#social-paste').oninput = () => {$('#social-file').value = ''; invalidate();};
@@ -55,15 +78,42 @@ export function setupSocialImport({getProfile, isDemo, commit, esc, toast}) {
     invalidate(); const version = revision;
     $('#social-preview').disabled = true;
     try {
-      const file = $('#social-file').files[0];
+      const file = mode==='file' && $('#social-file').files[0];
       if (file && (!/\.(json|csv|js)$/i.test(file.name) || file.size>MAX_BYTES)) throw Error('请选择小于 5 MB 的 JSON、CSV 或 X tweets.js 文件。ZIP 请先解压；截图暂不支持。');
-      const text = file ? await file.text() : $('#social-paste').value;
+      let text;
+      if(mode==='paste') {
+        const url=$('#social-post-url').value.trim();
+        if(url&&!safeUrl(url))throw Error('原帖链接应为不含登录信息的 HTTPS 链接。');
+        text=JSON.stringify([{date:$('#social-post-date').value,text:$('#social-post-text').value,place:$('#social-post-place').value,url,platform:account()?.platform || '粘贴动态'}]);
+      } else text = file ? await file.text() : $('#social-paste').value;
       if (version !== revision || !dialog.open) return;
-      rows = parseSocial(text, file?.name || '', $('#social-platform').value);
+      rows = bindAccount(parseSocial(text, file?.name || '', $('#social-platform').value),account());
       render();
     } catch (e) { if (version === revision) error(e.message || '读取失败，请重试。'); }
     finally {if (version === revision) $('#social-preview').disabled=false;}
   };
+  async function fetchPage(more=false) {
+    if(controller)return;
+    if(!more)invalidate();
+    const a=account();if(!a)return;
+    const version=revision, previousCursor=cursor;
+    controller=new AbortController();$('#social-fetch').disabled=true;$('#social-fetch-more').disabled=true;
+    $('#social-fetch-status').textContent='正在读取公开动态…';error();
+    try {
+      const result=await fetchBlueskyPage(a,{cursor:more?cursor:'',actorId,signal:controller.signal});
+      if(version!==revision || !dialog.open)return;
+      const ids=new Set(rows.map(r=>r.origin.externalId));
+      rows.push(...result.rows.filter(r=>!ids.has(r.origin.externalId)));
+      rows=rows.slice(0,API_PREVIEW_LIMIT).map((r,index)=>({...r,index}));
+      actorId=result.actorId;cursor=result.cursor;fetched+=100;skipped+=result.skipped;
+      const canMore=!!cursor && cursor!==previousCursor && fetched<API_PREVIEW_LIMIT;
+      $('#social-fetch-more').hidden=!canMore;
+      $('#social-fetch-status').textContent=`已读取 ${rows.length} 条原创帖 / 回复，跳过 ${skipped} 条转发或无效记录。${canMore?'可继续读取更早动态。':cursor?'本轮已达到读取上限；更早内容请使用文件导入。':'已读到公开动态末尾。'}${rows.length?'确认导入前不会保存动态。':'没有可导入的文字动态。'}`;
+      if(rows.length)render();
+    } catch(e) {if(version===revision) {error(e.message);$('#social-fetch-status').textContent=rows.length?'读取失败，之前的预览仍然保留，可重试或确认已有条目。':'读取失败，可重试或切换文件导入。';}}
+    finally {if(version===revision){controller=null;$('#social-fetch').disabled=false;$('#social-fetch-more').disabled=false;}}
+  }
+  $('#social-fetch').onclick=()=>fetchPage();$('#social-fetch-more').onclick=()=>fetchPage(true);
   $('#social-rows').onchange = event => {
     const element = event.target, container = element.closest('[data-row]');
     if (!container) return;
@@ -89,8 +139,9 @@ export function setupSocialImport({getProfile, isDemo, commit, esc, toast}) {
   $('#social-save').onclick = () => {
     const memories = createImportedMemories(reviewed());
     if (!memories.length) {render(); return;}
-    const outcome = commit(memories);
+    const outcome = commit(memories,mode==='api'?{accountId:account()?.id,actorId}:null);
     if (!outcome.ok) {error(outcome.message); return;}
     dialog.close(); toast(`已导入 ${memories.length} 条动态，历史关联已更新。`);
   };
+  return {open};
 }

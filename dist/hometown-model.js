@@ -1,4 +1,4 @@
-import {HISTORY} from './history.js';
+import {HISTORY} from './history.js?v=20261208-accounts';
 
 export const currentYear = () => new Date().getFullYear();
 const isText = (s, max) => typeof s === 'string' && s.length <= max;

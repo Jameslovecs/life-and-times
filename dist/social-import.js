@@ -1,4 +1,4 @@
-import {validDate, today} from './engine.js';
+import {validDate, today} from './engine.js?v=20261208-accounts';
 
 export const CATEGORIES = ['生活', '升学', '工作', '迁居', '旅行', '家庭', '创业', '科技', '体育', '环境'];
 export const MAX_BYTES = 5_000_000;
@@ -119,19 +119,19 @@ export function parseSocial(text, filename = '', platform = 'auto') {
   if (records.length > MAX_RECORDS) throw Error('一次最多读取 5,000 条，请按年份拆分文件。');
   if (!records.length) throw Error('文件中没有帖子。');
   return records.map((raw, index) => {
-    const r = raw?.tweet || raw || {};
+    const r = raw?.tweet || raw?.mblog || raw || {};
     const media = Array.isArray(r.media) ? r.media[0] : null;
     const facebookText = Array.isArray(r.data) ? r.data.map(d => str(d?.post)).filter(Boolean).join('\n') : '';
-    const inferred = xArchive || raw?.tweet || r.full_text ? 'X' : media ? 'Instagram' : facebookText ? 'Facebook' : '通用导入';
+    const inferred = raw?.mblog || r.text_raw ? '微博' : xArchive || raw?.tweet || r.full_text ? 'X' : media ? 'Instagram' : facebookText ? 'Facebook' : '通用导入';
     const source = platform !== 'auto' ? platform : firstText(r.platform, r.source) || inferred;
-    let content = firstText(r.full_text, r.text, r.content, r.note, r['正文'], r['内容'], facebookText, r.title, r['标题'], media?.title);
+    let content = firstText(r.text_raw, r.full_text, r.text, r.content, r.note, r['正文'], r['内容'], facebookText, r.title, r['标题'], media?.title);
     if (media || facebookText) content = decodeMetaText(content);
     const timestamp = r.date ?? r.timestamp ?? r.created_at ?? r.creation_timestamp ?? r['日期'] ?? r['时间'] ?? media?.creation_timestamp;
     const date = importDate(timestamp);
     const category = CATEGORIES.includes(r.category) ? r.category : inferCategory(content);
     const location = firstText(r.place, r.location, r.location?.name, r.place?.full_name, r['地点']);
     // Numeric IDs may already have lost precision in JSON. Use string IDs only.
-    const externalId = firstText(r.id_str, r.id, r.post_id).slice(0,200);
+    const externalId = firstText(r.id_str, r.idstr, r.id, r.mid, r.post_id).slice(0,200);
     const origin = {
       platform: source.slice(0,80),
       externalId,

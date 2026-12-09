@@ -1,4 +1,4 @@
-import {validHometown, fragmentDrafts, mergeFragments, hometownContext, publicQueries, wikiSearchURL, lookupPublicContext, contextMarkdown, currentYear} from './hometown-model.js';
+import {validHometown, fragmentDrafts, mergeFragments, hometownContext, publicQueries, wikiSearchURL, lookupPublicContext, contextMarkdown, currentYear} from './hometown-model.js?v=20261208-accounts';
 
 export function setupHometown({getProfile,isDemo,commitProfile,confirmAction,esc,toast}) {
   const $=s=>document.querySelector(s);

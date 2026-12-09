@@ -15,7 +15,8 @@ A Chinese-language memory journal that helps you rebuild the hometown you rememb
 - Revisit a specific year and export a standalone Markdown hometown notebook.
 - Generate a personal and historical timeline from your birth date, with birthday-aware ages.
 - Add, edit, and delete memories with topics, locations, and notes.
-- Import social posts from supported JSON, CSV, and X archive files, with editable previews and duplicate detection.
+- Add existing Xiaohongshu, Weibo, X, Instagram, Facebook, and Bluesky profiles as sources for your personal chronology.
+- Paste individual posts with dates, import supported export files, or fetch Bluesky public posts, with editable previews and duplicate detection.
 - Discover explainable connections based on time, topic, and location; associations update as you add memories.
 - Switch between the combined timeline, personal memories, and related history, with historical topic filters.
 - Explore 12 curated historical events, each linked to its original institutional source.
@@ -50,7 +51,7 @@ You can also deploy `dist/` to any static HTTPS hosting service. The `.openai/ho
 
 ## Data and privacy
 
-Personal records are stored only in the current site's browser local storage under `cisheng-v1`; private recollections are not submitted to a server. The optional **Find public historical context** action sends only the entered hometown/place and era search terms to Chinese Wikipedia. It does not send names, birth dates, people, or recollection text. The interface explains this before the request. The external service necessarily receives the request and its normal network metadata. Sharing the public website URL shares the product, not your personal biography. The app includes no analytics scripts, advertisements, or remote fonts. Following a historical source link opens that external website.
+Personal records are stored only in the current site's browser local storage under `cisheng-v1`; private recollections are not submitted to a server. The optional **Find public historical context** action sends only the entered hometown/place and era search terms to Chinese Wikipedia. It does not send names, birth dates, people, or recollection text. The interface explains this before the request. The optional **Read public posts** action sends only the selected Bluesky handle or resolved public DID and pagination parameters to `public.api.bsky.app`. No birthday, private memories, credentials, or cookies are sent. Adding other platforms does not contact them until you follow an external profile/help link. Each external service necessarily receives its requests and normal network metadata. Sharing the public website URL shares the product, not your personal biography. The app includes no analytics scripts, advertisements, or remote fonts. Following a historical source link opens that external website.
 
 Clearing browser data, ending a private browsing session, or changing devices can result in lost records. Export backups regularly. Data is not shared between hosting domains; use JSON export and import to move it.
 
@@ -76,7 +77,7 @@ Verify primary sources before writing a short, original summary. Do not add unve
 
 This is a working MVP with a curated dataset, not a complete historical encyclopedia. It contains 12 events from 1945 through 2024; other years may have no historical entries.
 
-The app does not include live news, generative AI, cloud synchronization, accounts, public sharing of personal biographies, photo uploads, or full biography generation. Locations use text matching rather than geocoding, so not all aliases are recognized. These limitations do not prevent local journaling and historical matching.
+The app does not include live news, generative AI, cloud synchronization, app login accounts, public sharing of personal biographies, photo uploads, or full biography generation. Locations use text matching rather than geocoding, so not all aliases are recognized. These limitations do not prevent local journaling and historical matching.
 
 ## Verification
 
@@ -111,7 +112,7 @@ Download the [JSON example](dist/samples/social-events.json) or [CSV template](d
 - **Limits:** Each file or pasted input can be up to 5 MB and 5,000 records, displayed 20 per page. The profile supports up to 1,000 total memories. Titles are limited to 80 characters, text to 2,000, and locations to 80. Oversized text must be shortened by the user and is not silently truncated. Generated titles use the first 80 characters while preserving the full text in the preview.
 - **Saving:** Success is reported only after local storage is written successfully. If storage is unavailable or full, the preview stays open with an error; the import is not partially saved.
 - **Security:** Files are parsed as data only. A strictly recognized X archive assignment wrapper is removed before `JSON.parse`; archive scripts are never executed. Imported text is escaped for display, and source links allow only HTTPS URLs without embedded credentials. Files are not uploaded, and platform tokens are not read.
-- **Not yet supported:** OAuth or direct API account connections, scheduled synchronization, automatic ZIP extraction, screenshot OCR, and media attachments. Use platform exports or convert other data to the template format. No paid API is needed.
+- **Not yet supported:** OAuth/private account access, automatic synchronization, automatic ZIP extraction, screenshot OCR, and media attachments. Bluesky public API reading is supported; other platforms use pasted posts or files. Use platform exports or convert other data to the template format. No paid API is needed.
 
 The implementation lives in `dist/social-import.js` (parsing and review) and `dist/social-import-ui.js` (preview interactions). `tests/social-import.test.js` uses synthetic fixtures to cover platform formats, CSV, time-zone boundaries, duplicates, corrections, backup round-trips, and historical associations. It contains no real social data or credentials.
 
@@ -148,7 +149,47 @@ Search snippets are reading leads, not verified period-specific findings: they c
 
 - One hometown dossier per profile; no reconstructed 3D scene, generative imagery, or automatic access to all private accounts.
 - Text file limit: 100 KB. Narrative input: 20,000 characters per submission, 3,000 per fragment, up to 200 fragments. Up to 50 bookmarked public references.
-- Existing social imports remain supported. Direct OAuth, screenshot OCR, audio transcription, photo analysis, and cloud sync are not included.
+- Existing social imports remain supported. OAuth/private account access, screenshot OCR, audio transcription, photo analysis, and cloud sync are not included.
 - Historical event coverage remains the 12-entry curated dataset; public search adds reading leads, not automatically verified events.
 - `dist/hometown-model.js` handles validation, fragment parsing, context selection, public queries, and notebook export. `dist/hometown-ui.js` handles collection, review, editing, and the dossier view.
 - `tests/hometown.test.js` covers uncertainty, deduplication, backup compatibility, contextual reuse, adaptive questions, safe source URLs, export labels, partial network failures, and private-data exclusion from search queries.
+
+
+## Add an existing social account
+
+Click **Start with a social account** (`从社交账号开始`) on the homepage or **Add social account** (`添加社交账号`) in your timeline. Choose a platform, paste your username or full profile URL, and optionally give it a familiar label such as “My university Weibo.” First-time visitors also enter a birth date to create their chronology.
+
+The app saves a local source identity. This is **not a platform login, OAuth connection, or proof of ownership**. No password, verification code, session cookie, or API key is requested. Add only your own profiles. Up to 20 accounts can be stored, with duplicate identities rejected.
+
+| Platform | Available collection method |
+| --- | --- |
+| Xiaohongshu / RED | Save a full profile URL or profile ID; paste a post with its date, or import the generic JSON/CSV template. Short share links, screenshots, and automatic account synchronization are not supported. |
+| Weibo | Save a desktop/mobile profile URL or ID; paste dated posts, import generic JSON/CSV, or read supported JSON containing `text_raw`, `created_at`, string `idstr`/`mid`, and optional `mblog` wrappers. |
+| X / Twitter | Save a username/profile URL, then paste posts or import extracted `tweets.js` / `tweet.js` archive files. [Official archive instructions](https://help.x.com/en/managing-your-account/how-to-download-your-x-archive). |
+| Instagram / Facebook | Save a username/profile URL, then paste posts or import the supported post JSON formats described above. |
+| Bluesky | Save a handle/profile URL, then fetch public posts directly or use generic JSON/CSV. |
+
+### The simple paste flow
+
+On a saved account card, click **Paste a post** (`粘贴动态`). Enter the original publication date and paste the text; location and the original HTTPS post link are optional. Click **Parse and preview**, correct the suggested topic or any other details, then confirm. This uses the same validation, deduplication, and historical-context matching as file imports. Dates are never guessed from a copied caption.
+
+File imports also have an account selector. Selecting a source binds the imported records to that account and its platform. Confirm that the file belongs to the selected account; exports are not authenticated. Cards show how many memories have been archived and their date range. Timeline entries retain the handle, platform, timestamp, and any original link. Removing an account removes its collection entry, while previously imported memories and their original source labels remain. Use the normal memory editor to change or delete a memory.
+
+### Public Bluesky reading
+
+**Read public posts** (`读取公开动态`) opens a disclosure and a fetch button. The browser calls `app.bsky.actor.getProfile` and `app.bsky.feed.getAuthorFeed` on `https://public.api.bsky.app/xrpc/`, without cookies or credentials. API requests are made only after the user clicks the fetch button. The public API is used anonymously; no paid service is enabled.
+
+- Each request reads up to 100 feed items; **Read earlier posts** follows the returned cursor. A session scans at most five pages (500 feed items), excluding reposts, other authors, malformed records, and repeated post IDs. Use file imports for older history beyond this limit.
+- Original posts and replies are reviewable; they are not automatically treated as life events. Text-free media posts need a user-supplied description before import. Images, video, private messages, and private posts are not downloaded.
+- The original `createdAt` timestamp determines the UTC date. Post URIs serve as stable deduplication IDs, and original links use the author's DID.
+- Confirming an import records the resolved DID and last import time with the saved account. Later reads reject a handle that now points to a different DID, avoiding silent mixing after handle reassignment.
+- Closing the dialog or switching source/method aborts outstanding reads and discards the preview. Request timeouts, rate limits, missing accounts, and failed next pages produce actionable errors; already loaded preview rows remain available when a later page fails.
+- No background polling or automatic synchronization runs. Repeat reads use the normal duplicate checks. API availability, moderation, and public visibility can limit returned history.
+
+### Data model and maintenance
+
+The optional profile `accounts` array stores canonical platform/handle/profile URL, local ID, user label, and creation time; Bluesky may additionally store a public DID and last confirmed import time. Optional `origin.accountId` and `origin.accountHandle` fields retain attribution on imported memories. Old backups without these fields remain valid, and complete JSON export/import retains accounts and hometown data.
+
+`dist/social-accounts.js` implements identities and validation, `dist/social-accounts-ui.js` implements collection cards and onboarding, and `dist/social-api.js` implements the public connector. The existing importer provides review and persistence. `tests/social-accounts.test.js` covers canonical identities, dangerous URLs, duplicates, backup compatibility, retained attribution, Weibo exports, public API pagination, identity changes, cancellation, and network errors, using synthetic fixtures only.
+
+Static module imports, the entry script, and CSS use a shared release query (`v=20261208-accounts`) to avoid mixing cached modules from different releases. Bump that value consistently across `dist/` when publishing future asset changes. No build step or dependency installation is required.
